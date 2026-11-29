@@ -30,7 +30,10 @@ def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY", "local-development-key-change-me"),
-        SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///tasks.db"),
+        SQLALCHEMY_DATABASE_URI=os.getenv(
+            "DATABASE_URL",
+            "sqlite:////tmp/tasks.db" if os.getenv("VERCEL") else "sqlite:///tasks.db",
+        ),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
     )
     if test_config:
@@ -93,6 +96,13 @@ def create_app(test_config=None):
 
 
 app = create_app()
+
+# Vercel functions are imported by the Python runtime rather than started
+# through the local __main__ entry point. Create the demo database on startup.
+# The /tmp filesystem is ephemeral: use DATABASE_URL for durable production data.
+if os.getenv("VERCEL"):
+    with app.app_context():
+        db.create_all()
 
 
 if __name__ == "__main__":
