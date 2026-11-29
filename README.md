@@ -2,11 +2,15 @@
 
 A small task manager built with Flask and SQLAlchemy. This project demonstrates a containerized Python web application, PostgreSQL persistence, automated tests, CI with GitHub Actions, and Prometheus metrics.
 
+<sub><b>Live preview:</b> <a href="https://daily-tasks-six-rouge.vercel.app">daily-tasks-six-rouge.vercel.app</a> · <b>Source:</b> <a href="https://github.com/johannafoolchand/formation-devops-training">GitHub repository</a></sub>
+
 ![Python](https://img.shields.io/badge/Python-3.11%2B-9B7EDB?style=flat-square&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-Web%20app-C58BEA?style=flat-square&logo=flask&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-9B7EDB?style=flat-square&logo=docker&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-C58BEA?style=flat-square&logo=postgresql&logoColor=white)
 [![Tests](https://github.com/johannafoolchand/formation-devops-training/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/johannafoolchand/formation-devops-training/actions/workflows/tests.yml) [![CI](https://github.com/johannafoolchand/formation-devops-training/actions/workflows/cicd.yml/badge.svg?branch=main)](https://github.com/johannafoolchand/formation-devops-training/actions/workflows/cicd.yml)
+
+> **Demo note:** the hosted preview is intended for evaluation only. Its temporary SQLite storage may reset between deployments or restarts. Do not enter personal or sensitive information. For durable local use, run the application with Docker Compose and PostgreSQL as described below.
 
 ## Project at a glance
 
@@ -82,7 +86,7 @@ Python 3.11 or newer is recommended.
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 python main.py
 ```
