@@ -1,43 +1,32 @@
-# Ansible application host configuration
+# Ansible deployment lab
 
-This playbook configures an existing Debian/Ubuntu VM and deploys the Flask application as a systemd service behind a loopback-only Gunicorn listener.
-
-It does **not** create cloud resources. Provision the host separately with Terraform, then add its IP and SSH key path to a private inventory file.
+Configure an existing Debian/Ubuntu VM and deploy the Flask training application as a systemd service.
 
 ## Requirements
 
 - Ansible Core 2.15+
-- SSH access and sudo privileges on a Debian/Ubuntu target
-- Terraform-created VM with Python-compatible OS image
-- A valid SSH private key stored locally
+- The `ansible.posix` collection (for `synchronize`)
+- SSH connectivity and sudo privileges on the target
+- A VM provisioned separately (for example, with `terraform-outscale/`)
 
-## Configure inventory
+## Configure a private inventory
 
 ```bash
 cp inventory.ini.example inventory.ini
-# Edit inventory.ini with your VM IP, SSH user and local private key path.
+# Replace the example address, SSH user and key path.
+ansible-galaxy collection install -r ansible/requirements.yml
 ```
 
-The real `inventory.ini` is ignored by Git. Never commit private IP details, usernames you consider sensitive, or key material.
+The real `inventory.ini` is excluded from Git. Keep private keys outside the repository.
 
-## Run
-
-From the repository root:
+## Deploy
 
 ```bash
 ansible-playbook -i inventory.ini playbook.yml --syntax-check
 ansible-playbook -i inventory.ini playbook.yml --ask-become-pass
 ```
 
-If the SSH key is protected with a passphrase, add `--ask-pass` only when needed or use ssh-agent.
-
-The playbook:
-1. Installs Python, venv and required system packages.
-2. Creates a dedicated unprivileged `flaskapp` account.
-3. Copies the app source from the local checkout (excluding Git and local environments).
-4. Creates a virtual environment and installs pinned project requirements.
-5. Initializes the SQLite database.
-6. Installs and enables a hardened systemd unit running Gunicorn on `127.0.0.1:5000`.
+The playbook installs Python tooling, creates a dedicated unprivileged account, synchronizes the application source, creates a virtual environment, installs requirements, initializes the SQLite database and configures a hardened systemd unit running Gunicorn.
 
 ## Verify
 
@@ -46,8 +35,11 @@ ansible app_servers -i inventory.ini -m command -a "systemctl is-active flask-ap
 ansible app_servers -i inventory.ini -m command -a "curl -fsS http://127.0.0.1:5000/metrics"
 ```
 
-The service listens on loopback only. To publish it, configure a reverse proxy with TLS and authentication as appropriate; do not expose Flask/Gunicorn directly to the internet.
+Gunicorn binds to loopback only. Put a TLS-enabled reverse proxy in front of it before providing external access. Do not expose port 5000 directly.
 
-## Rollback
+## Operational notes
 
-The playbook updates the application files and restarts the service. It does not delete the VM or database. Back up `/opt/flask-app/instance` before making destructive changes.
+- The playbook does not provision or destroy cloud resources.
+- Back up `/opt/flask-app/instance` before destructive changes; it contains the SQLite database.
+- The systemd unit uses filesystem and privilege restrictions.
+- Review the playbook and target inventory before executing against any real server.
