@@ -122,3 +122,10 @@ These folders are learning labs, not a claim of a production-ready cloud deploym
 ## What this repository demonstrates
 
 Python, Flask, SQLAlchemy, PostgreSQL, Docker, Docker Compose, automated testing, GitHub Actions, Prometheus instrumentation, and introductory Terraform / Ansible / OVH automation exercises.
+
+
+## Infrastructure lab
+
+The [Outscale Terraform lab](terraform-outscale/README.md) provisions a parameterized VM with restricted SSH ingress. The [Ansible deployment lab](ansible/README.md) configures an existing Debian/Ubuntu host and runs the Flask app with Gunicorn under systemd. Infrastructure checks run in GitHub Actions.
+
+**Safety:** no cloud resources are created by CI. Review Terraform plans and target inventories before applying changes.
