@@ -26,5 +26,6 @@ override.tf.json
 *_override.tf.json
 
 # Ansible
+inventory.ini
 *.retry
 vault-password.txt
