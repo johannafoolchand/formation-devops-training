@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and replace the example values.
+image_id          = "ami-REPLACE_WITH_VALID_IMAGE_ID"
+vm_type           = "tinav7.c2r2p3"
+keypair_name      = "REPLACE_WITH_REGISTERED_KEYPAIR"
+ssh_allowed_cidr  = "203.0.113.10/32"
+enable_web_ingress = false
