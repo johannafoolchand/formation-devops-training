@@ -8,8 +8,7 @@ terraform {
     }
   }
 
-  # Local state is used by default for the learning lab.
-  # Configure a remote S3-compatible backend at init time with backend.hcl.example.
+  backend "s3" {}
 }
 
 provider "outscale" {
