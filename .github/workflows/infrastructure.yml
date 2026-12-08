@@ -1,0 +1,60 @@
+name: Infrastructure checks
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "terraform-outscale/**"
+      - "ansible/**"
+      - "playbook.yml"
+      - "inventory.ini.example"
+      - "ansible.cfg"
+      - ".github/workflows/infrastructure.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform-outscale/**"
+      - "ansible/**"
+      - "playbook.yml"
+      - "inventory.ini.example"
+      - "ansible.cfg"
+      - ".github/workflows/infrastructure.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform-outscale
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+      - name: Initialize providers without backend
+        run: terraform init -backend=false
+      - name: Validate configuration
+        run: terraform validate
+
+  ansible:
+    name: Ansible syntax and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ansible and ansible-lint
+        run: python -m pip install ansible-core ansible-lint
+      - name: Install required Ansible collections
+        run: ansible-galaxy collection install -r ansible/requirements.yml
+      - name: Check playbook syntax
+        run: ansible-playbook -i inventory.ini.example playbook.yml --syntax-check
+      - name: Lint playbook
+        run: ansible-lint playbook.yml
