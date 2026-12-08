@@ -1,40 +1,137 @@
 ---
-- name: Gérer les journaux et lancer l'application Flask
-  hosts: serveurs
-  become: yes
-  tasks:
-    - name: Créer le répertoire de journaux
-      file:
-        path: /var/log/flask_app
-        state: directory
-        mode: '0755'
+- name: Configure and deploy the Flask training application
+  hosts: app_servers
+  become: true
+  gather_facts: true
 
-    - name: Assurer que Python3 et pip sont installés
-      apt:
-        name: 
+  vars:
+    app_name: flask-app
+    app_user: flaskapp
+    app_group: flaskapp
+    app_dir: /opt/flask-app
+    app_port: 5000
+    source_dir: "{{ playbook_dir }}"
+
+  tasks:
+    - name: Ensure target is Debian or Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "Debian"
+        fail_msg: "This playbook currently supports Debian/Ubuntu hosts only."
+
+    - name: Install system packages
+      ansible.builtin.apt:
+        name:
           - python3
+          - python3-venv
           - python3-pip
+          - rsync
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create dedicated application group
+      ansible.builtin.group:
+        name: "{{ app_group }}"
+        system: true
         state: present
 
-    - name: Installer les dépendances de l'application Flask
-      pip:
-        requirements: /home/outscale/formation-devops-training/requirements.txt
-      
+    - name: Create dedicated application user
+      ansible.builtin.user:
+        name: "{{ app_user }}"
+        group: "{{ app_group }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+        state: present
 
-- name: Copier les fichiers de l'application Flask
-  hosts: serveur_destination
-  become: yes
-  
-  tasks:
-    - name: Copier les fichiers de l'application Flask
-      synchronize:
-        src: /Users/johanna/Documents/cours/FLASK1/formation-devops-training
-        dest: /home/outscale/app
-        delete: yes  # Optionnel : pour supprimer les fichiers obsolètes sur le serveur
+    - name: Create application directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0750"
 
-    - name: Lancer l'application Flask en arrière-plan
-      shell: |
-        nohup python3 /home/outscale/formation-devops-training/main.py > /var/log/flask_app/app.log 2>&1 &
+    - name: Synchronize application source
+      ansible.posix.synchronize:
+        src: "{{ source_dir }}/"
+        dest: "{{ app_dir }}/"
+        archive: true
+        delete: false
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=.venv"
+          - "--exclude=__pycache__"
+          - "--exclude=.pytest_cache"
+          - "--exclude=instance"
+          - "--exclude=.env"
+          - "--exclude=terraform.tfstate*"
+      notify: Restart Flask application
+
+    - name: Ensure application ownership
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        recurse: true
+
+    - name: Create Python virtual environment
+      ansible.builtin.command:
+        cmd: "python3 -m venv {{ app_dir }}/.venv"
+        creates: "{{ app_dir }}/.venv/bin/python"
+
+    - name: Install Python requirements
+      ansible.builtin.pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ app_dir }}/.venv"
+      notify: Restart Flask application
+
+    - name: Create writable application instance directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}/instance"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_group }}"
+        mode: "0750"
+
+    - name: Initialize application database
+      ansible.builtin.command:
+        argv:
+          - "{{ app_dir }}/.venv/bin/python"
+          - -c
+          - "from main import app, db; ctx = app.app_context(); ctx.push(); db.create_all(); ctx.pop()"
       args:
-        executable: /bin/bash
+        chdir: "{{ app_dir }}"
+      become_user: "{{ app_user }}"
+      changed_when: false
 
+    - name: Install systemd service
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/ansible/templates/flask-app.service.j2"
+        dest: "/etc/systemd/system/{{ app_name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload systemd
+        - Restart Flask application
+
+    - name: Enable and start application service
+      ansible.builtin.systemd:
+        name: "{{ app_name }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Restart Flask application
+      ansible.builtin.systemd:
+        name: "{{ app_name }}"
+        state: restarted
+        daemon_reload: true
